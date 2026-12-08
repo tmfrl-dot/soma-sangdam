@@ -51,6 +51,10 @@ header{position:sticky;top:0;z-index:5;background:#fff;color:var(--ink);padding:
 .range{font-weight:700;font-size:15px;min-width:118px;text-align:center}
 .ghost{height:36px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--sub);font-size:13px}
 .sync{font-size:12px;color:var(--sub)}
+#notiBtn{color:var(--acc-ink);font-weight:700}
+#notiBtn.off{color:var(--sub);font-weight:500}
+@media(max-width:420px){.ghost{padding:0 6px}.nav{gap:4px}.range{min-width:104px}}
+@media(max-width:380px){.sync{display:none}}
 
 main{max-width:1500px;margin:0 auto;padding:18px 16px 60px}
 .demo-bar{background:#fff3cd;color:#6b5200;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px}
@@ -198,6 +202,7 @@ textarea{resize:vertical;min-height:64px}
         <button data-nav="1" aria-label="다음">›</button>
         <button data-nav="0">오늘</button>
       </div>
+      <button class="ghost" id="notiBtn" type="button"></button>
       <button class="ghost" id="logout">나가기</button>
     </div>
   </header>
@@ -305,6 +310,8 @@ function message(e){
 
 /* ───────── 로그인 ───────── */
 function remember(pw){ try { pw ? localStorage.setItem('soma_pw', pw) : localStorage.removeItem('soma_pw'); } catch(e){} }
+function silentGet(){ try { return localStorage.getItem('soma_silent') === '1'; } catch(e){ return false; } }
+function silentSet(v){ try { v ? localStorage.setItem('soma_silent','1') : localStorage.removeItem('soma_silent'); } catch(e){} }
 function recall(){ try { return localStorage.getItem('soma_pw') || ''; } catch(e){ return ''; } }
 
 async function login(pw, silent){
@@ -504,13 +511,13 @@ $('saveBtn').addEventListener('click', async () => {
   };
   if (!item.date || !item.time || !item.name) { $('formErr').textContent = '날짜, 시간, 이름은 꼭 입력해 주세요.'; return; }
   if (parseYmd(item.date).getDay() === 0) { $('formErr').textContent = '일요일은 상담 일정이 없습니다. 월–토 중에서 골라 주세요.'; return; }
-  await run(() => api('save', { item }), '저장했습니다');
+  await run(() => api('save', { item, silent: silentGet() }), '저장했습니다');
 });
 
 $('delBtn').addEventListener('click', async () => {
   const b = $('delBtn');
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '정말 삭제'; return; }
-  await run(() => api('delete', { id: state.editing }), '삭제했습니다');
+  await run(() => api('delete', { id: state.editing, silent: silentGet() }), '삭제했습니다');
 });
 
 async function run(fn, done){
@@ -530,6 +537,12 @@ function toast(t){
 
 /* ───────── 시작 ───────── */
 if (!API_URL) $('demoHint').hidden = false;
+function notiLabel(){ const s = silentGet(); $('notiBtn').textContent = s ? '알림 끔' : '알림 켬'; $('notiBtn').title = s ? '이 기기에서 저장해도 원장님께 메일이 가지 않습니다' : '이 기기에서 저장하면 원장님께 메일이 갑니다'; $('notiBtn').classList.toggle('off', s); }
+$('notiBtn').addEventListener('click', () => {
+  const s = !silentGet(); silentSet(s); notiLabel();
+  toast(s ? '이 기기에서 저장한 건 알림을 보내지 않습니다' : '이 기기에서 저장하면 원장님께 알림 메일이 갑니다');
+});
+notiLabel();
 const saved = recall();
 if (saved) login(saved, true);
 </script>
